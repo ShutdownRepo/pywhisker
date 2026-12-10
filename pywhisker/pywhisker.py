@@ -412,7 +412,7 @@ class ShadowCredentials(object):
         result = self.get_dn_sid_from_samname(self.target_samname)
         if not result:
             self.logger.error('Target account does not exist! (wrong domain?)')
-            return
+            return False
         else:
             self.target_dn = result[0]
             self.logger.info("Target user found: %s" % self.target_dn)
@@ -424,7 +424,7 @@ class ShadowCredentials(object):
             results = entry
         if not results:
             self.logger.error('Could not query target user properties')
-            return
+            return False
         try:
             device_id_in_current_values = False
             for dn_binary_value in results['raw_attributes']['msDS-KeyCredentialLink']:
@@ -442,9 +442,11 @@ class ShadowCredentials(object):
                     self.logger.debug(traceback.format_exc())
             if not device_id_in_current_values:
                 self.logger.warning("No value with the provided DeviceID was found for the target object")
+                return False
         except IndexError:
             self.logger.info('Attribute msDS-KeyCredentialLink does not exist')
-        return
+            return False
+        return True
 
 
     def list(self):
@@ -452,7 +454,7 @@ class ShadowCredentials(object):
         result = self.get_dn_sid_from_samname(self.target_samname)
         if not result:
             self.logger.error('Target account does not exist! (wrong domain?)')
-            return
+            return False
         else:
             self.target_dn = result[0]
             self.logger.info("Target user found: %s" % self.target_dn)
@@ -464,7 +466,7 @@ class ShadowCredentials(object):
             results = entry
         if not results:
             self.logger.error('Could not query target user properties')
-            return
+            return False
         try:
             if len(results['raw_attributes']['msDS-KeyCredentialLink']) == 0:
                 self.logger.info('Attribute msDS-KeyCredentialLink is either empty or user does not have read permissions on that attribute')
@@ -483,7 +485,7 @@ class ShadowCredentials(object):
                         self.logger.debug(traceback.format_exc())
         except IndexError:
             self.logger.info('Attribute msDS-KeyCredentialLink does not exist')
-        return
+        return True
 
 
     def add(self, password, path, export_type, domain, target_domain):
@@ -491,7 +493,7 @@ class ShadowCredentials(object):
         result = self.get_dn_sid_from_samname(self.target_samname)
         if not result:
             self.logger.error('Target account does not exist! (wrong domain?)')
-            return
+            return False
         else:
             self.target_dn = result[0]
             self.logger.info("Target user found: %s" % self.target_dn)
@@ -512,7 +514,7 @@ class ShadowCredentials(object):
             results = entry
         if not results:
             self.logger.error('Could not query target user properties')
-            return
+            return False
         try:
             new_values = results['raw_attributes']['msDS-KeyCredentialLink'] + [keyCredential.toDNWithBinary().toString()]
             self.logger.info("Updating the msDS-KeyCredentialLink attribute of %s" % self.target_samname)
@@ -558,9 +560,11 @@ class ShadowCredentials(object):
                     self.logger.error('Could not modify object, the server reports a constrained violation: %s' % self.ldap_session.result['message'])
                 else:
                     self.logger.error('The server returned an error: %s' % self.ldap_session.result['message'])
+                return False
         except IndexError:
             self.logger.info('Attribute msDS-KeyCredentialLink does not exist')
-        return
+            return False
+        return True
 
 
     def spray(self, password, path, export_type, domain, target_domain):
@@ -610,6 +614,7 @@ class ShadowCredentials(object):
                 self.logger.info('Attribute msDS-KeyCredentialLink does not exist')
         if not targets_owned:
             self.logger.warning("No user object was modified during the spray")
+            return False
         else:
             self.logger.info("A TGT can now be obtained with PKINITtools (https://github.com/dirkjanm/PKINITtools) or Certipy (https://github.com/ly4k/Certipy)")
             self.logger.verbose("Run one of the following commands to obtain a TGT")
@@ -618,6 +623,7 @@ class ShadowCredentials(object):
             elif export_type == "PFX":
                 self.logger.verbose("python3 PKINITtools/gettgtpkinit.py -cert-pfx <USERNAME>_%s.pfx -pfx-pass %s %s/<USERNAME> <USERNAME>.ccache" % (path, password, target_domain if target_domain is not None else domain))
                 self.logger.verbose("certipy auth -pfx <USERNAME>_%s.pfx -password %s -username <USERNAME> -domain %s -dc-ip <DC_IP>" % (path, password, target_domain if target_domain is not None else domain))
+            return True
 
 
     def remove(self, device_id):
@@ -625,7 +631,7 @@ class ShadowCredentials(object):
         result = self.get_dn_sid_from_samname(self.target_samname)
         if not result:
             self.logger.error('Target account does not exist! (wrong domain?)')
-            return
+            return False
         else:
             self.target_dn = result[0]
             self.logger.info("Target user found: %s" % self.target_dn)
@@ -637,7 +643,7 @@ class ShadowCredentials(object):
             results = entry
         if not results:
             self.logger.error('Could not query target user properties')
-            return
+            return False
         try:
             new_values = []
             device_id_in_current_values = False
@@ -663,11 +669,14 @@ class ShadowCredentials(object):
                         self.logger.error('Could not modify object, the server reports a constrained violation: %s' % self.ldap_session.result['message'])
                     else:
                         self.logger.error('The server returned an error: %s' % self.ldap_session.result['message'])
+                    return False
             else:
                 self.logger.error("No value with the provided DeviceID was found for the target object")
+                return False
         except IndexError:
             self.logger.info('Attribute msDS-KeyCredentialLink does not exist')
-        return
+            return False
+        return True
 
 
     def clear(self):
@@ -675,7 +684,7 @@ class ShadowCredentials(object):
         result = self.get_dn_sid_from_samname(self.target_samname)
         if not result:
             self.logger.error('Target account does not exist! (wrong domain?)')
-            return
+            return False
         else:
             self.target_dn = result[0]
             self.logger.info("Target user found: %s" % self.target_dn)
@@ -687,7 +696,7 @@ class ShadowCredentials(object):
             results = entry
         if not results:
             self.logger.error('Could not query target user properties')
-            return
+            return False
         try:
             if len(results['raw_attributes']['msDS-KeyCredentialLink']) == 0:
                 self.logger.info('Attribute msDS-KeyCredentialLink is empty')
@@ -703,10 +712,11 @@ class ShadowCredentials(object):
                         self.logger.error('Could not modify object, the server reports a constrained violation: %s' % self.ldap_session.result['message'])
                     else:
                         self.logger.error('The server returned an error: %s' % self.ldap_session.result['message'])
-                return
+                    return False
         except IndexError:
             self.logger.info('Attribute msDS-KeyCredentialLink does not exist')
-        return
+            return False
+        return True
 
 
     def importFromJSON(self, filename):
@@ -714,7 +724,7 @@ class ShadowCredentials(object):
         result = self.get_dn_sid_from_samname(self.target_samname)
         if not result:
             self.logger.error('Target account does not exist! (wrong domain?)')
-            return
+            return False
         else:
             self.target_dn = result[0]
             self.logger.info("Target user found: %s" % self.target_dn)
@@ -726,17 +736,19 @@ class ShadowCredentials(object):
             results = entry
         if not results:
             self.logger.error('Could not query target user properties')
-            return
+            return False
         try:
-            if os.path.exists(filename):
-                keyCredentials = []
-                with open(filename, "r") as f:
-                    data = json.load(f)
-                    for kcjson in data["keyCredentials"]:
-                        if type(kcjson) == dict:
-                            keyCredentials.append(KeyCredential.fromDict(kcjson).toDNWithBinary().toString())
-                        elif type(kcjson) == str:
-                            keyCredentials.append(kcjson)
+            if not os.path.exists(filename):
+                self.logger.error('File %s does not exist!' % filename)
+                return False
+            keyCredentials = []
+            with open(filename, "r") as f:
+                data = json.load(f)
+                for kcjson in data["keyCredentials"]:
+                    if type(kcjson) == dict:
+                        keyCredentials.append(KeyCredential.fromDict(kcjson).toDNWithBinary().toString())
+                    elif type(kcjson) == str:
+                        keyCredentials.append(kcjson)
             self.logger.info("Modifying the msDS-KeyCredentialLink attribute of %s" % self.target_samname)
             self.ldap_session.modify(self.target_dn, {'msDS-KeyCredentialLink': [ldap3.MODIFY_REPLACE, keyCredentials]})
             if self.ldap_session.result['result'] == 0:
@@ -748,10 +760,11 @@ class ShadowCredentials(object):
                     self.logger.error('Could not modify object, the server reports a constrained violation: %s' % self.ldap_session.result['message'])
                 else:
                     self.logger.error('The server returned an error: %s' % self.ldap_session.result['message'])
-            return
+                return False
         except IndexError:
             self.logger.info('Attribute msDS-KeyCredentialLink does not exist')
-        return
+            return False
+        return True
 
 
     def exportToJSON(self, filename):
@@ -759,7 +772,7 @@ class ShadowCredentials(object):
         result = self.get_dn_sid_from_samname(self.target_samname)
         if not result:
             self.logger.error('Target account does not exist! (wrong domain?)')
-            return
+            return False
         else:
             self.target_dn = result[0]
             self.logger.info("Target user found: %s" % self.target_dn)
@@ -771,7 +784,7 @@ class ShadowCredentials(object):
             results = entry
         if not results:
             self.logger.error('Could not query target user properties')
-            return
+            return False
         try:
             if filename is None:
                 filename = ''.join(random.choice(string.ascii_letters + string.digits) for i in range(8)) + ".json"
@@ -792,7 +805,8 @@ class ShadowCredentials(object):
             self.logger.success("Saved JSON dump at path: %s" % filename)
         except IndexError:
             self.logger.info('Attribute msDS-KeyCredentialLink does not exist')
-        return
+            return False
+        return True
 
 
     def get_dn_sid_from_samname(self, samname):
@@ -1013,10 +1027,13 @@ def main():
             logger=logger
         )
         shadowcreds = ShadowCredentials(ldap_server, ldap_session, target_samname, target_domain, logger)
+        # Each action returns False when the operation itself fails (target not
+        # found, failed LDAP modify, etc.) so the process can exit non-zero.
+        success = True
         if args.action == 'list':
-            shadowcreds.list()
+            success = shadowcreds.list()
         elif args.action == 'add':
-            shadowcreds.add(
+            success = shadowcreds.add(
                 password=args.pfx_password,
                 path=args.filename,
                 export_type=args.export,
@@ -1024,7 +1041,7 @@ def main():
                 target_domain=target_domain
             )
         elif args.action == 'spray':
-            shadowcreds.spray(
+            success = shadowcreds.spray(
                 password=args.pfx_password,
                 path=args.filename,
                 export_type=args.export,
@@ -1032,15 +1049,17 @@ def main():
                 target_domain=target_domain
             )
         elif args.action == 'remove':
-            shadowcreds.remove(args.device_id)
+            success = shadowcreds.remove(args.device_id)
         elif args.action == 'info':
-            shadowcreds.info(args.device_id)
+            success = shadowcreds.info(args.device_id)
         elif args.action == 'clear':
-            shadowcreds.clear()
+            success = shadowcreds.clear()
         elif args.action == 'export':
-            shadowcreds.exportToJSON(filename=args.filename)
+            success = shadowcreds.exportToJSON(filename=args.filename)
         elif args.action == 'import':
-            shadowcreds.importFromJSON(filename=args.filename)
+            success = shadowcreds.importFromJSON(filename=args.filename)
+        if success is False:
+            sys.exit(1)
     except Exception as e:
         if args.verbosity >= 1:
             traceback.print_exc()
