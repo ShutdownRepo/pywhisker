@@ -9,3 +9,6 @@ venv
 *.egg-info/
 dist/
 build/
+# Python bytecode
+__pycache__/
+*.py[cod]
